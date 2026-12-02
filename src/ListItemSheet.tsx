@@ -104,10 +104,10 @@ export function ListItemSheet({ item, lists, addedBy, onClose, onSave, onReserve
         {error && <p className="error">{error}</p>}
 
         <div className="sheet-actions">
-          <button className="btn honey">Enregistrer</button>
           <button type="button" className="btn ghost" onClick={onDelete}>
             Supprimer
           </button>
+          <button className="btn honey">Enregistrer</button>
         </div>
 
         <div className="field">

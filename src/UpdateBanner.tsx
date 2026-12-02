@@ -29,11 +29,11 @@ export function UpdateBanner() {
     <div className="update-banner" role="status">
       <span>Une nouvelle version d’Ours &amp; Co est disponible.</span>
       <div className="update-actions">
+        <button className="btn ghost small" onClick={() => setNeedRefresh(false)}>
+          Plus tard
+        </button>
         <button className="btn honey small" onClick={() => updateServiceWorker(true)}>
           Mettre à jour
-        </button>
-        <button className="btn ghost small" aria-label="Plus tard" onClick={() => setNeedRefresh(false)}>
-          Plus tard
         </button>
       </div>
     </div>

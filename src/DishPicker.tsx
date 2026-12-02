@@ -52,11 +52,11 @@ export function DishPicker({ title, dishes, withKind, confirmLabel, onPick, onCl
             </div>
           </fieldset>
           <div className="sheet-actions">
-            <button className="btn honey" onClick={() => onPick(selected, kind)}>
-              {confirmLabel}
-            </button>
             <button className="btn ghost" onClick={() => setSelected(null)}>
               Choisir un autre plat
+            </button>
+            <button className="btn honey" onClick={() => onPick(selected, kind)}>
+              {confirmLabel}
             </button>
           </div>
         </>

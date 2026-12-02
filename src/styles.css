@@ -525,6 +525,11 @@ textarea:focus {
   padding-top: 4px;
 }
 
+/* Everywhere: the main action (Enregistrer…) on the right, delete on the left. */
+.sheet-actions > .btn.honey {
+  margin-left: auto;
+}
+
 .notice {
   display: flex;
   gap: 12px;

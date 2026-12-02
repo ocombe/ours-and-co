@@ -91,12 +91,12 @@ export function MenuItemSheet({ item, dish, onClose, onSave, onOpenDish }: Props
         </div>
 
         <div className="sheet-actions">
-          <button className="btn honey">Enregistrer</button>
           {dish && (
             <button type="button" className="btn ghost" onClick={onOpenDish}>
               Fiche du plat
             </button>
           )}
+          <button className="btn honey">Enregistrer</button>
         </div>
       </form>
     </Sheet>

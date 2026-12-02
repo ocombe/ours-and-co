@@ -243,9 +243,6 @@ export function DishSheet({ dish, initialName, onClose, onSaved }: Props) {
         {error && <p className="error">{error}</p>}
 
         <div className="sheet-actions">
-          <button className="btn honey" disabled={saving}>
-            {dish ? 'Enregistrer' : 'Ajouter le plat'}
-          </button>
           {dish &&
             (confirmDelete ? (
               <button type="button" className="btn danger" disabled={saving} onClick={remove}>
@@ -256,6 +253,9 @@ export function DishSheet({ dish, initialName, onClose, onSaved }: Props) {
                 Supprimer
               </button>
             ))}
+          <button className="btn honey" disabled={saving}>
+            {dish ? 'Enregistrer' : 'Ajouter le plat'}
+          </button>
         </div>
       </form>
     </Sheet>
