@@ -98,6 +98,8 @@ export interface ShoppingList {
   id: number
   name: string
   position: number
+  /** Items grouped by category (shopping); off for a trip, gift ideas… */
+  by_aisle: boolean
 }
 
 export interface ListItem {

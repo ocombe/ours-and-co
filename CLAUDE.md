@@ -25,7 +25,7 @@ select * from claude.add_wish('Raclette', 'envie de fromage');
 -- Add a dish to the current (latest) menu; kind = 'midi' | 'soir' | 'kids' (default from the dish)
 select * from claude.add_to_menu('Poulet rôti', 'midi');
 
--- Add to a shopping list by list name (Marché, Carrefour, Picard, Courses, Pharmacie, Vrac, Bricolage, Ikea); quantity and note optional
+-- Add to a list by its name (Marché, Carrefour, Picard, Courses, Pharmacie, Vrac, Bricolage, Ikea, or any list made in the app); quantity and note optional
 select * from claude.add_to_list('Marché', 'Poireaux', '3', 'pour la soupe');
 
 -- Add to the reserve (location: congélateur, frigo or placard)
@@ -48,7 +48,8 @@ Tables (all in `public`, protected by RLS for household members; Claude runs as 
 | `menus` | one per week, `starts_on` = Saturday; `need_midi` / `need_soir` = meals to cover (`need_weekend` is no longer used, always 0) |
 | `menu_items` | dishes of a menu: `kind` midi/soir/kids (kids = for the girls, not counted in the needs), `meals` covered, `eaten` parts; `source` generated/manual/wish/leftover |
 | `wishes` | dishes to put first in the next menu |
-| `lists`, `list_items` | shopping lists and their items (`aisle` = rayon, `menu_id` set when filled from a menu, `note` = free note, `added_by` = member who added it, null when added by Claude, `updated_at` = last change, shown in the app) |
+| `aisles` | categories of the lists (rayons): `name`, `icon` (emoji), `color`, `position`; built-in ones have a `key` used by the automatic guess (`src/aisles.ts`). Items and products refer to them by name (renames cascade). |
+| `lists`, `list_items` | lists (`by_aisle`: grouped by category, off for plain lists like a trip or gift ideas) and their items (`aisle` = category name, `menu_id` set when filled from a menu, `note` = free note, `added_by` = member who added it, null when added by Claude, `updated_at` = last change, shown in the app) |
 | `reserve_items` | what we already have (freezer, fridge, pantry); kept off shopping lists, favoured by the generator |
 | `push_subscriptions` | phones that turned notifications on (one row per browser) |
 | `members` | household accounts allowed to use the app (`avatar_url` = Google photo, `lists_seen_at` = last visit to the lists, for the "nouveau" badges) |

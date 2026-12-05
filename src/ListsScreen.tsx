@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from './supabase'
 import { remember, useTable } from './useTable'
 import { upsert } from './live'
@@ -9,7 +9,9 @@ import { SuggestInput } from './SuggestInput'
 import { ListItemSheet, type ItemChanges } from './ListItemSheet'
 import { DragHandle, useDragToGroup } from './drag'
 import { useSwipe } from './swipe'
-import { AISLES, aisleOf, guessAisle, type Aisle } from './aisles'
+import { DEFAULT_AISLES, aisleOf, guessAisle, type Aisle } from './aisles'
+import { ListSheet } from './ListSheet'
+import { EyeIcon, PencilIcon, PlusIcon, TagIcon } from './icons'
 import { type Ingredient, type ListItem, type Location, type Member, type ShoppingList } from './types'
 
 type SortBy = 'date' | 'name'
@@ -30,16 +32,23 @@ function compare(sort: Sort) {
 }
 
 interface Props {
-  /** List named in the URL ("#/courses/marche"). */
+  /** List named in the URL ("#/listes/marche"). */
   listSlug?: string
   /** Show another list: a history step, or `replace` to only fix the URL. */
   onList: (slug: string, replace?: boolean) => void
+  /** Open the categories (name, icon, colour, order). */
+  onCategories: () => void
 }
 
-export function CoursesScreen({ listSlug, onList }: Props) {
+/** The lists: shopping by category, and plain lists (a trip, gift ideas…). */
+export function ListsScreen({ listSlug, onList, onCategories }: Props) {
   const lists = useTable<ShoppingList>('lists', 'position')
   const items = useTable<ListItem>('list_items', 'id')
   const ingredients = useTable<Ingredient>('ingredients', 'name')
+  const aisleRows = useTable<Aisle>('aisles', 'position')
+  const aisles = aisleRows.rows?.length ? aisleRows.rows : DEFAULT_AISLES
+  const [hideDone, setHideDone] = useState(() => remember('hide-done') === '1')
+  const [listSheet, setListSheet] = useState<ShoppingList | 'new' | null>(null)
   const [label, setLabel] = useState('')
   const [quantity, setQuantity] = useState('')
   const [detail, setDetail] = useState<number | null>(null) // item whose sheet is open
@@ -66,8 +75,13 @@ export function CoursesScreen({ listSlug, onList }: Props) {
     if (slug(current.name) !== listSlug) onList(slug(current.name), true)
   }, [current, listSlug, onList])
 
-  // Drag an item onto another aisle.
-  const drag = useDragToGroup<Aisle>((id, aisle) => {
+  function toggleHideDone() {
+    setHideDone(!hideDone)
+    remember('hide-done', hideDone ? '0' : '1')
+  }
+
+  // Drag an item onto another category.
+  const drag = useDragToGroup<string>((id, aisle) => {
     const item = items.rows?.find((i) => i.id === id)
     if (item) saveItem(item, { label: item.label, quantity: item.quantity, note: item.note, aisle, list_id: item.list_id })
   })
@@ -96,7 +110,7 @@ export function CoursesScreen({ listSlug, onList }: Props) {
   if (!lists.rows || !items.rows) {
     return (
       <main className="screen">
-        <h1>Courses</h1>
+        <h1>Listes</h1>
         <p className={lists.error || items.error ? 'error' : 'muted'}>{lists.error || items.error || 'Chargement…'}</p>
       </main>
     )
@@ -123,7 +137,7 @@ export function CoursesScreen({ listSlug, onList }: Props) {
         label: label.trim(),
         quantity: quantity.trim() || null,
         ingredient_id: ing?.id ?? null,
-        aisle: ing?.aisle ?? guessAisle(label),
+        aisle: current.by_aisle ? (ing?.aisle ?? guessAisle(label, aisles)) : null,
       },
       { done: false, note: null, menu_id: null, added_by: me },
     )
@@ -152,7 +166,7 @@ export function CoursesScreen({ listSlug, onList }: Props) {
 
   /** Save an item's details (from its sheet, or a drag to another aisle). */
   async function saveItem(item: ListItem, c: ItemChanges) {
-    const ingredientId = c.aisle !== aisleOf(item) ? (rememberAisle(item, c.aisle) ?? item.ingredient_id) : item.ingredient_id
+    const ingredientId = c.aisle !== aisleOf(item, aisles).name ? (rememberAisle(item, c.aisle) ?? item.ingredient_id) : item.ingredient_id
     const changes = { label: c.label, quantity: c.quantity, note: c.note, aisle: c.aisle, list_id: c.list_id, ingredient_id: ingredientId }
     await optimistic(changed(item.id, changes), updateRow('list_items', item.id, changes))
     return true
@@ -183,7 +197,7 @@ export function CoursesScreen({ listSlug, onList }: Props) {
     return (
       <li key={it.id} className={'list-row' + (it.done ? ' is-done' : '') + (drag.dragging === it.id ? ' is-dragging' : '')}>
         <div className="list-row-main" {...swipe(it.id)}>
-          {!it.done && <DragHandle {...drag.handleProps(it.id, it.label)} />}
+          {!it.done && current?.by_aisle && <DragHandle {...drag.handleProps(it.id, it.label)} />}
           {/* Only the box ticks; the name opens the details. */}
           <label className="tick">
             <input
@@ -208,16 +222,21 @@ export function CoursesScreen({ listSlug, onList }: Props) {
     )
   }
 
-  // While dragging, every aisle shows (empty ones too) so the item can go anywhere.
-  const byAisle = AISLES.map((a) => ({ aisle: a, items: todo.filter((i) => aisleOf(i) === a) })).filter(
-    (g) => g.items.length || drag.dragging !== null,
-  )
+  // Only the categories that have items, also while dragging (an item goes to another
+  // category through its sheet).
+  const byAisle = current?.by_aisle
+    ? aisles.map((a) => ({ aisle: a, items: todo.filter((i) => aisleOf(i, aisles).id === a.id) })).filter((g) => g.items.length)
+    : []
   const opened = items.rows.find((i) => i.id === detail)
 
   return (
     <main className="screen">
       <div className="screen-head">
-        <h1>Courses</h1>
+        <h1>Listes</h1>
+        <button className="btn ghost small with-icon" onClick={onCategories}>
+          <TagIcon />
+          Catégories
+        </button>
       </div>
 
       <div className="search-bar">
@@ -238,6 +257,9 @@ export function CoursesScreen({ listSlug, onList }: Props) {
               )}
             </button>
           ))}
+          <button className="chip with-icon" onClick={() => setListSheet('new')} aria-label="Nouvelle liste" title="Nouvelle liste">
+            <PlusIcon />
+          </button>
         </div>
       </div>
 
@@ -255,6 +277,19 @@ export function CoursesScreen({ listSlug, onList }: Props) {
 
       {error && <p className="error">{error}</p>}
 
+      <div className="list-tools">
+        {current && (
+          <button className="btn ghost small with-icon" onClick={() => setListSheet(current)}>
+            <PencilIcon />
+            {current.name}
+          </button>
+        )}
+        <button className={'btn ghost small with-icon' + (hideDone ? ' on' : '')} aria-pressed={hideDone} onClick={toggleHideDone}>
+          <EyeIcon off={hideDone} />
+          {hideDone ? 'Afficher les cochés' : 'Masquer les cochés'}
+        </button>
+      </div>
+
       {todo.length === 0 && done.length === 0 ? (
         <p className="muted">La liste est vide.</p>
       ) : (
@@ -264,15 +299,35 @@ export function CoursesScreen({ listSlug, onList }: Props) {
         </div>
       )}
 
-      {byAisle.map((g) => (
-        <section key={g.aisle} data-drop={g.aisle} className={'group aisle' + (drag.isOver(g.aisle) ? ' drop-target' : '')}>
-          <h2>{g.aisle}</h2>
-          {g.items.length ? <ul className="dish-list">{g.items.map(row)}</ul> : <p className="drop-empty muted small">Déposer ici</p>}
-        </section>
-      ))}
+      {current?.by_aisle ? (
+        byAisle.map((g) => (
+          <section
+            key={g.aisle.id}
+            data-drop={g.aisle.name}
+            className={'group aisle' + (drag.isOver(g.aisle.name) ? ' drop-target' : '')}
+            style={{ '--aisle': g.aisle.color } as CSSProperties}
+          >
+            <h2 className="aisle-head">
+              <span className="aisle-icon" aria-hidden="true">
+                {g.aisle.icon}
+              </span>
+              {g.aisle.name}
+            </h2>
+            <ul className="dish-list">{g.items.map(row)}</ul>
+          </section>
+        ))
+      ) : (
+        todo.length > 0 && <ul className="dish-list plain-list">{todo.map(row)}</ul>
+      )}
       {drag.ghost}
 
-      {done.length > 0 && (
+      {done.length > 0 && hideDone && (
+        <p className="muted small">
+          {done.length} article{done.length > 1 ? 's' : ''} coché{done.length > 1 ? 's' : ''} masqué{done.length > 1 ? 's' : ''}.
+        </p>
+      )}
+
+      {done.length > 0 && !hideDone && (
         <section className="group">
           <div className="row-between">
             <h2>Dans le panier</h2>
@@ -295,6 +350,7 @@ export function CoursesScreen({ listSlug, onList }: Props) {
           key={opened.id}
           item={opened}
           lists={lists.rows}
+          aisles={aisles}
           addedBy={members.find((m) => m.user_id === opened.added_by)?.display_name}
           onClose={() => setDetail(null)}
           onSave={async (c) => {
@@ -303,6 +359,27 @@ export function CoursesScreen({ listSlug, onList }: Props) {
           }}
           onReserve={(loc) => toReserve(opened, loc)}
           onDelete={() => remove(opened)}
+        />
+      )}
+
+      {listSheet && (
+        <ListSheet
+          list={listSheet === 'new' ? null : listSheet}
+          lists={lists.rows}
+          count={listSheet === 'new' ? 0 : items.rows.filter((i) => i.list_id === listSheet.id).length}
+          onClose={() => setListSheet(null)}
+          onSaved={(l) => {
+            lists.mutate((rows) => upsert(rows, l))
+            setListSheet(null)
+            onList(slug(l.name))
+          }}
+          onDeleted={(id) => {
+            lists.mutate((rows) => rows.filter((r) => r.id !== id))
+            items.mutate((rows) => rows.filter((r) => r.list_id !== id))
+            setListSheet(null)
+            const other = lists.rows!.find((r) => r.id !== id)
+            if (other) onList(slug(other.name), true)
+          }}
         />
       )}
     </main>

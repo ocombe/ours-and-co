@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Sheet } from './Sheet'
-import { AISLES, aisleOf } from './aisles'
+import { aisleOf, type Aisle } from './aisles'
 import { fullMoment } from './text'
 import { LOCATIONS, type ListItem, type Location, type ShoppingList } from './types'
 
@@ -15,6 +15,7 @@ export interface ItemChanges {
 interface Props {
   item: ListItem
   lists: ShoppingList[]
+  aisles: Aisle[]
   addedBy?: string
   onClose: () => void
   /** Saves; resolves to true when it worked. */
@@ -24,8 +25,8 @@ interface Props {
 }
 
 /** Details of a shopping item: name, quantity, aisle, list; to the reserve or deleted. */
-export function ListItemSheet({ item, lists, addedBy, onClose, onSave, onReserve, onDelete }: Props) {
-  const initial: ItemChanges = { label: item.label, quantity: item.quantity, note: item.note, aisle: aisleOf(item), list_id: item.list_id }
+export function ListItemSheet({ item, lists, aisles, addedBy, onClose, onSave, onReserve, onDelete }: Props) {
+  const initial: ItemChanges = { label: item.label, quantity: item.quantity, note: item.note, aisle: aisleOf(item, aisles).name, list_id: item.list_id }
   const [draft, setDraft] = useState(initial)
   const [error, setError] = useState('')
   const clean = (d: ItemChanges): ItemChanges => ({
@@ -75,11 +76,11 @@ export function ListItemSheet({ item, lists, addedBy, onClose, onSave, onReserve
         </label>
 
         <label className="field">
-          <span>Rayon (retenu pour ce produit)</span>
+          <span>Catégorie (retenue pour ce produit)</span>
           <select value={draft.aisle} onChange={(e) => setDraft({ ...draft, aisle: e.target.value })}>
-            {AISLES.map((a) => (
-              <option key={a} value={a}>
-                {a}
+            {aisles.map((a) => (
+              <option key={a.id} value={a.name}>
+                {a.icon} {a.name}
               </option>
             ))}
           </select>

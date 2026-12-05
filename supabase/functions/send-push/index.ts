@@ -34,7 +34,7 @@ function message(n: Due) {
   return {
     title: n.list,
     body: `${n.author} a ajouté ${count > 1 ? `${count} produits` : 'un produit'} : ${shown}`,
-    url: `${APP_URL}#/courses/${n.list_slug}`,
+    url: `${APP_URL}#/listes/${n.list_slug}`,
     // One notification per list on the phone: a newer one replaces the older.
     tag: `list-${n.list_id}`,
   }

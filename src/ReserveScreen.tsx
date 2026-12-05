@@ -3,6 +3,7 @@ import { useTable } from './useTable'
 import { upsert } from './live'
 import { deleteRows, insertRow } from './offline'
 import { LOCATIONS, type Location, type ReserveItem } from './types'
+import { BackIcon } from './icons'
 
 const LOCATION_TITLE: Record<Location, string> = {
   congélateur: 'Congélateur',
@@ -10,7 +11,8 @@ const LOCATION_TITLE: Record<Location, string> = {
   placard: 'Placard',
 }
 
-export function ReserveScreen() {
+/** What we already have (freezer, fridge, pantry): reached from the menu. */
+export function ReserveScreen({ onBack }: { onBack: () => void }) {
   const reserve = useTable<ReserveItem>('reserve_items', 'id')
   const [label, setLabel] = useState('')
   const [quantity, setQuantity] = useState('')
@@ -35,6 +37,12 @@ export function ReserveScreen() {
 
   return (
     <main className="screen">
+      <div className="recipe-bar">
+        <button className="btn ghost small with-icon" onClick={onBack}>
+          <BackIcon />
+          Menu
+        </button>
+      </div>
       <div className="screen-head">
         <h1>Réserve</h1>
       </div>

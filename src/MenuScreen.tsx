@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from './supabase'
 import { useDishes } from './data'
+import { useTable } from './useTable'
+import { BoxIcon } from './icons'
 import { applyChange, coalesce, listen, sortBy, upsert, type Change } from './live'
 import { applyPending, eatPart, isNetworkError, onSynced, readCache, writeCache } from './offline'
 import { COUNTED_KINDS, covered, fill, isoDate, mealsFor, need, nextSaturday, replacement } from './generator'
@@ -11,15 +13,16 @@ import { DishSheet } from './DishSheet'
 import { MenuItemSheet, mealsAfterMove, type MenuItemChanges } from './MenuItemSheet'
 import { DragHandle, useDragToGroup } from './drag'
 import { dishesUsingReserve, fillShopping, type ShoppingResult } from './shopping'
-import { KIND_LABEL, type DishWithStats, type Kind, type Menu, type MenuItem, type Wish } from './types'
+import { KIND_LABEL, type DishWithStats, type Kind, type Menu, type MenuItem, type ReserveItem, type Wish } from './types'
 
 const NEED_FIELD: Record<Exclude<Kind, 'kids'>, keyof Menu> = { midi: 'need_midi', soir: 'need_soir' }
 const SOURCE_TAG: Partial<Record<MenuItem['source'], string>> = { leftover: 'reste', wish: 'envie' }
 
 type Result = PromiseLike<{ error: { message: string } | null }>
 
-export function MenuScreen() {
+export function MenuScreen({ onReserve }: { onReserve: () => void }) {
   const { dishes, ate } = useDishes()
+  const reserve = useTable<ReserveItem>('reserve_items', 'id')
   const [editing, setEditing] = useState<DishWithStats | null>(null)
   // Start from the copy kept on the device (offline, or before the server answers).
   const [menu, setMenu] = useState<Menu | null | undefined>(() => readCache<{ menu: Menu | null }>('menu')?.menu)
@@ -289,9 +292,16 @@ export function MenuScreen() {
           <h1>Menu</h1>
           <p className="muted small">Semaine du {longDate(menu.starts_on)}</p>
         </div>
-        <button className="btn ghost small" disabled={busy} onClick={newWeek}>
-          Semaine suivante
-        </button>
+        <div className="btn-group">
+          {/* What we already have: favoured by the generator, kept off the shopping lists. */}
+          <button className="btn ghost small with-icon" onClick={onReserve}>
+            <BoxIcon />
+            Réserve{reserve.rows?.length ? ` (${reserve.rows.length})` : ''}
+          </button>
+          <button className="btn ghost small" disabled={busy} onClick={newWeek}>
+            Semaine suivante
+          </button>
+        </div>
       </div>
 
       <section className="wishes" aria-labelledby="wishes-title">

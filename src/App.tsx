@@ -4,7 +4,8 @@ import { supabase } from './supabase'
 import { Login } from './Login'
 import { DishesScreen } from './DishesScreen'
 import { MenuScreen } from './MenuScreen'
-import { CoursesScreen } from './CoursesScreen'
+import { ListsScreen } from './ListsScreen'
+import { CategoriesScreen } from './CategoriesScreen'
 import { ReserveScreen } from './ReserveScreen'
 import { remember } from './useTable'
 import { useHashPath } from './route'
@@ -14,11 +15,13 @@ import { clearOfflineData, isNetworkError, readCache, writeCache } from './offli
 
 const TABS = [
   { id: 'menu', label: 'Menu' },
+  { id: 'listes', label: 'Listes' },
   { id: 'plats', label: 'Plats' },
-  { id: 'courses', label: 'Courses' },
-  { id: 'reserve', label: 'Réserve' },
 ] as const
 type Tab = (typeof TABS)[number]['id']
+
+/** Pages without a tab of their own, and the tab they belong to. */
+const PAGES: Record<string, Tab> = { reserve: 'menu', categories: 'listes' }
 
 function initialTab(): Tab {
   const saved = remember('tab')
@@ -42,7 +45,13 @@ export function App() {
     return () => navigator.serviceWorker?.removeEventListener('message', onMessage)
   }, [])
   // The URL says which tab; without one (first visit), the last tab used.
-  const tab: Tab = TABS.find((t) => t.id === path?.[0])?.id ?? initialTab()
+  const page = path?.[0] && path[0] in PAGES ? path[0] : null
+  const tab: Tab = page ? PAGES[page] : (TABS.find((t) => t.id === path?.[0])?.id ?? initialTab())
+
+  // Former addresses ("#/courses/marche", in notifications and bookmarks): now "#/listes/…".
+  useEffect(() => {
+    if (path?.[0] === 'courses') go(['listes', ...path.slice(1)], true)
+  }, [path, go])
 
   useEffect(() => {
     remember('tab', tab)
@@ -121,10 +130,17 @@ export function App() {
       </header>
       <OfflineBanner />
       {notify && <NotifySheet onClose={() => setNotify(false)} />}
-      {tab === 'menu' && <MenuScreen />}
-      {tab === 'plats' && <DishesScreen />}
-      {tab === 'courses' && <CoursesScreen listSlug={path?.[1]} onList={(s, replace) => go(['courses', s], replace)} />}
-      {tab === 'reserve' && <ReserveScreen />}
+      {page === 'reserve' && <ReserveScreen onBack={() => go(['menu'])} />}
+      {page === 'categories' && <CategoriesScreen onBack={() => go(['listes'])} />}
+      {!page && tab === 'menu' && <MenuScreen onReserve={() => go(['reserve'])} />}
+      {!page && tab === 'plats' && <DishesScreen />}
+      {!page && tab === 'listes' && (
+        <ListsScreen
+          listSlug={path?.[1]}
+          onList={(s, replace) => go(['listes', s], replace)}
+          onCategories={() => go(['categories'])}
+        />
+      )}
       <nav className="tabbar" aria-label="Sections">
         {TABS.map((t) => (
           <button

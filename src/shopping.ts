@@ -1,6 +1,6 @@
 import { supabase } from './supabase'
 import { fold } from './text'
-import { guessAisle } from './aisles'
+import { DEFAULT_AISLES, guessAisle, type Aisle } from './aisles'
 import type { Menu, MenuItem } from './types'
 
 interface DishIngredientRow {
@@ -39,15 +39,16 @@ export async function fillShopping(menu: Menu, items: MenuItem[]): Promise<Shopp
   const toCook = items.filter((i) => i.dish_id != null && i.source !== 'leftover' && i.eaten < i.meals)
   const dishIds = [...new Set(toCook.map((i) => i.dish_id!))]
 
-  const [di, reserve, lists, boughtRows] = await Promise.all([
+  const [di, reserve, lists, boughtRows, aisleRows] = await Promise.all([
     dishIds.length
       ? supabase.from('dish_ingredients').select('dish_id, quantity, unit, ingredients(id, name, store, aisle)').in('dish_id', dishIds)
       : Promise.resolve({ data: [], error: null }),
     supabase.from('reserve_items').select('label, ingredient_id'),
     supabase.from('lists').select('id, name'),
     supabase.from('list_items').select('ingredient_id').eq('menu_id', menu.id).eq('done', true),
+    supabase.from('aisles').select('*'),
   ])
-  const err = di.error ?? reserve.error ?? lists.error ?? boughtRows.error
+  const err = di.error ?? reserve.error ?? lists.error ?? boughtRows.error ?? aisleRows.error
   if (err) throw new Error(err.message)
 
   const rows = di.data as unknown as DishIngredientRow[]
@@ -92,7 +93,7 @@ export async function fillShopping(menu: Menu, items: MenuItem[]): Promise<Shopp
       quantity: formatQty(n.parts, n.unknown),
       ingredient_id: id,
       menu_id: menu.id,
-      aisle: n.aisle ?? guessAisle(n.name),
+      aisle: n.aisle ?? guessAisle(n.name, (aisleRows.data as Aisle[] | null)?.length ? (aisleRows.data as Aisle[]) : DEFAULT_AISLES),
     })
   }
 
