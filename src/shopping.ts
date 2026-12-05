@@ -57,10 +57,10 @@ export async function fillShopping(menu: Menu, items: MenuItem[]): Promise<Shopp
   const listByName = new Map(lists.data!.map((l) => [fold(l.name), l.id]))
   const fallback = listByName.get(fold(FALLBACK_LIST)) ?? lists.data![0]?.id
 
-  // Sum quantities per ingredient (weekend lunches are cooked for 4: twice the recipe).
+  // Sum quantities per ingredient.
   const need = new Map<number, { name: string; store: string | null; aisle: string | null; parts: Map<string, number>; unknown: boolean }>()
   for (const item of toCook) {
-    const factor = item.kind === 'weekend' ? 2 : 1
+    const factor = 1
     for (const r of rows.filter((x) => x.dish_id === item.dish_id)) {
       const ing = r.ingredients
       const n = need.get(ing.id) ?? { name: ing.name, store: ing.store, aisle: ing.aisle, parts: new Map(), unknown: false }

@@ -13,7 +13,7 @@ import { DragHandle, useDragToGroup } from './drag'
 import { dishesUsingReserve, fillShopping, type ShoppingResult } from './shopping'
 import { KIND_LABEL, type DishWithStats, type Kind, type Menu, type MenuItem, type Wish } from './types'
 
-const NEED_FIELD: Record<Exclude<Kind, 'kids'>, keyof Menu> = { midi: 'need_midi', weekend: 'need_weekend', soir: 'need_soir' }
+const NEED_FIELD: Record<Exclude<Kind, 'kids'>, keyof Menu> = { midi: 'need_midi', soir: 'need_soir' }
 const SOURCE_TAG: Partial<Record<MenuItem['source'], string>> = { leftover: 'reste', wish: 'envie' }
 
 type Result = PromiseLike<{ error: { message: string } | null }>
@@ -127,7 +127,7 @@ export function MenuScreen() {
     await run(async () => {
       const created = await supabase
         .from('menus')
-        .insert(menu ? { starts_on: startsOn, need_midi: menu.need_midi, need_weekend: menu.need_weekend, need_soir: menu.need_soir } : { starts_on: startsOn })
+        .insert(menu ? { starts_on: startsOn, need_midi: menu.need_midi, need_soir: menu.need_soir } : { starts_on: startsOn })
         .select()
         .single()
       if (created.error) return created

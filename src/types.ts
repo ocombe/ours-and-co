@@ -29,11 +29,10 @@ export interface DishWithStats extends Dish {
 }
 
 /** Which meals a menu item covers. `kids`: the girls only, not counted in the needs. */
-export type Kind = 'midi' | 'weekend' | 'soir' | 'kids'
+export type Kind = 'midi' | 'soir' | 'kids'
 
 export const KIND_LABEL: Record<Kind, string> = {
-  weekend: 'Midis du week-end (à 4)',
-  midi: 'Midis de semaine',
+  midi: 'Midis',
   soir: 'Soirs',
   kids: 'Pour les filles',
 }
@@ -42,7 +41,6 @@ export interface Menu {
   id: number
   starts_on: string
   need_midi: number
-  need_weekend: number
   need_soir: number
 }
 

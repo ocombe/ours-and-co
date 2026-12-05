@@ -4,8 +4,7 @@ import type { DishWithStats, Kind, Menu, MenuItem, Wish } from './types'
  * Menu generator. Pure functions: given the catalogue, the current menu items
  * and the wishes, decide which dishes to add. The rules come from the family:
  * - a dish goes to its usual moment (midi / soir, "both" fits either);
- * - weekend lunches are for 4 and need dishes the kids eat;
- * - one dish covers several meals (fewer at 4 people);
+ * - one dish covers several meals;
  * - wishes first, then dishes using what is in the reserve; recently eaten dishes are avoided, frequent and favourite
  *   ones come up more; at most one long dish per week; variety of categories;
  *   seasonal dishes only in their season;
@@ -17,15 +16,16 @@ import type { DishWithStats, Kind, Menu, MenuItem, Wish } from './types'
 export type NewItem = Pick<MenuItem, 'dish_id' | 'label' | 'kind' | 'meals' | 'source'>
 
 export function mealsFor(dish: DishWithStats, kind: Kind) {
-  return kind === 'weekend' ? Math.max(1, Math.floor(dish.meals_covered / 2)) : dish.meals_covered
+  void kind // every kind of meal is for 2: a dish covers its usual number of meals
+  return dish.meals_covered
 }
 
 /** Kinds that count towards the meals to cover, in the order the generator fills them. */
-export const COUNTED_KINDS: Kind[] = ['weekend', 'midi', 'soir']
+export const COUNTED_KINDS: Kind[] = ['midi', 'soir']
 
 export function need(menu: Menu, kind: Kind) {
   if (kind === 'kids') return 0
-  return kind === 'midi' ? menu.need_midi : kind === 'weekend' ? menu.need_weekend : menu.need_soir
+  return kind === 'midi' ? menu.need_midi : menu.need_soir
 }
 
 /** Meals of this kind covered by the menu (eaten or not). */
@@ -51,11 +51,10 @@ function fitsKind(dish: DishWithStats, kind: Kind) {
   // Kids-only dishes only go to the girls' part, never to the grown-ups' meals.
   if (kind === 'kids' || dish.kids_only) return kind === 'kids' && dish.kids_only
   if (kind === 'soir') return dish.usual_moment === 'soir' || dish.usual_moment === 'both'
-  if (kind === 'weekend' && dish.kids_ok === false) return false
   return dish.usual_moment === 'midi' || dish.usual_moment === 'both'
 }
 
-function weight(dish: DishWithStats, kind: Kind, chosen: DishWithStats[], boost?: Set<number>) {
+function weight(dish: DishWithStats, chosen: DishWithStats[], boost?: Set<number>) {
   let w = Math.pow(1 + dish.times, 0.6)
   // Uses something we already have (freezer, pantry): strongly favoured.
   if (boost?.has(dish.id)) w *= 4
@@ -66,8 +65,6 @@ function weight(dish: DishWithStats, kind: Kind, chosen: DishWithStats[], boost?
   // Variety: each dish of the same category already in the menu halves the chance.
   const sameCat = chosen.filter((c) => c.category === dish.category).length
   w *= Math.pow(0.5, sameCat)
-  // Weekend: prefer dishes we know the kids eat.
-  if (kind === 'weekend' && dish.kids_ok == null) w *= 0.3
   return w
 }
 
@@ -115,7 +112,7 @@ export function pickDish(kind: Kind, ctx: PickContext): DishWithStats | null {
   const candidates = otherMeat.length ? otherMeat : allowed
   return pickWeighted(
     candidates,
-    candidates.map((d) => weight(d, kind, ctx.chosen, ctx.boost)),
+    candidates.map((d) => weight(d, ctx.chosen, ctx.boost)),
     ctx.random ?? Math.random,
   )
 }
@@ -144,19 +141,15 @@ export function fill(
     chosen.push(dish)
   }
 
-  // 1. Wishes, at their usual moment (weekend if weekday lunches are full and the kids eat it).
+  // 1. Wishes, at their usual moment.
   for (const w of wishes) {
     const dish = byId.get(w.dish_id)
     usedWishes.push(w.id)
     if (!dish || chosen.some((c) => c.id === dish.id)) continue
-    let kind = defaultKind(dish)
-    if (kind === 'midi' && covered(all, 'midi') >= menu.need_midi && dish.kids_ok && covered(all, 'weekend') < menu.need_weekend) {
-      kind = 'weekend'
-    }
-    push(dish, kind, 'wish')
+    push(dish, defaultKind(dish), 'wish')
   }
 
-  // 2. Fill each kind until covered. Weekend first: it has the strictest rule.
+  // 2. Fill each kind until covered.
   for (const kind of COUNTED_KINDS) {
     let guard = 30
     while (covered(all, kind) < need(menu, kind) && guard-- > 0) {
@@ -196,8 +189,7 @@ export function proposals(
   for (const w of wishes) {
     const dish = byId.get(w.dish_id)
     if (!dish || inMenu.has(dish.id) || out.length >= count) continue
-    const k = defaultKind(dish)
-    if (k === kind || (kind === 'weekend' && k === 'midi' && dish.kids_ok)) out.push({ dish, wish: w })
+    if (defaultKind(dish) === kind) out.push({ dish, wish: w })
   }
 
   const exclude = new Set([...(opts.exclude ?? []), ...out.map((p) => p.dish.id)])

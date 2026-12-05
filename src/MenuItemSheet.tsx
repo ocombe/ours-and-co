@@ -8,7 +8,7 @@ export interface MenuItemChanges {
   meals: number
 }
 
-const KINDS: Kind[] = ['weekend', 'midi', 'soir', 'kids']
+const KINDS: Kind[] = ['midi', 'soir', 'kids']
 
 /**
  * Meals a dish covers when moved to another kind of meal: the dish's usual count for that
