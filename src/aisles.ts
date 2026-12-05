@@ -15,24 +15,34 @@ export interface Aisle {
   position: number
 }
 
-/** The categories as created in the database: shown until the real ones are loaded. */
+/** The categories as created in the database (FamilyWall's, in its order): shown until the real ones are loaded. */
 export const DEFAULT_AISLES: Aisle[] = [
-  ['fruits', 'Fruits & légumes', '🥕', '#43a047'],
-  ['boulangerie', 'Boulangerie', '🍞', '#c68a3c'],
-  ['boucherie', 'Boucherie & volaille', '🥩', '#c0392b'],
+  ['fruits', 'Fruits & Légumes', '🍎', '#43a047'],
+  ['boucherie', 'Viande', '🍖', '#c0392b'],
   ['poissonnerie', 'Poissonnerie', '🐟', '#2e86c1'],
+  ['boulangerie', 'Boulangerie', '🍞', '#c68a3c'],
   ['frais', 'Frais', '🥛', '#5dade2'],
+  ['surgeles', 'Surgelés', '❄️', '#26c6da'],
+  ['boissons', 'Boissons', '🧃', '#8e44ad'],
   ['feculents', 'Pâtes, Riz, Féculents', '🌾', '#d4a72c'],
-  ['epicerie-salee', 'Épicerie salée', '🧂', '#a0522d'],
+  ['epicerie-salee', 'Épicerie salée', '🥜', '#a0522d'],
   ['epicerie-sucree', 'Épicerie sucrée', '🍪', '#d2691e'],
   ['aperitif', 'Apéritif', '🥜', '#b8860b'],
-  ['surgeles', 'Surgelés', '🧊', '#26c6da'],
-  ['boissons', 'Boissons', '🥤', '#8e44ad'],
+  ['conserves', 'Conserves', '🥫', '#e65100'],
+  ['plats-cuisines', 'Plats cuisinés', '🍛', '#f4511e'],
+  ['sauces', 'Sauces & Condiments', '🧂', '#8d6e63'],
+  ['petit-dejeuner', 'Petit-déjeuner', '🥐', '#f9a825'],
+  ['biscuits', 'Biscuits & Gâteaux', '🍪', '#bf8040'],
+  ['confiserie', 'Confiserie', '🍫', '#6d4c41'],
+  ['dessert', 'Dessert', '🍦', '#f06292'],
   ['beaute', 'Beauté & Hygiène', '🧴', '#e91e63'],
-  ['entretien', 'Entretien', '🧼', '#26a69a'],
-  ['animaux', 'Animaux', '🐾', '#795548'],
-  ['maison', 'Maison & bricolage', '🔨', '#607d8b'],
   ['pharmacie', 'Pharmacie', '💊', '#ef5350'],
+  ['bebe', 'Bébé', '🍼', '#90caf9'],
+  ['entretien', 'Entretien', '🧼', '#26a69a'],
+  ['animaux', 'Animaux', '🐶', '#795548'],
+  ['maison', 'Maison & Jardin', '🏡', '#607d8b'],
+  ['charcuterie', 'Charcuterie', '🥓', '#ad1457'],
+  ['papeterie', 'Papeterie', '📝', '#5e35b1'],
   ['non-classe', 'Non classé', '🏷️', '#9e9e9e'],
 ].map(([key, name, icon, color], i) => ({ id: -1 - i, key, name, icon, color, position: key === 'non-classe' ? 99 : i + 1 }))
 
@@ -57,10 +67,11 @@ const KEYWORDS: Record<string, string[]> = {
   boulangerie: ['pain', 'baguette', 'ficelle', 'brioche', 'viennoiserie', 'croissant', 'chocolatine', 'fougasse'],
   boucherie: [
     'viande', 'poulet', 'dinde', 'pintade', 'boeuf', 'steak', 'veau', 'porc', 'agneau', 'gigot', 'roti', 'saucisse',
-    'saucisson', 'chipolata', 'merguez', 'chorizo', 'lardon', 'jambon', 'cordon bleu', 'caillette', 'magret', 'canard',
-    'lapin', 'filet mignon', 'escalope', 'cote', 'cotelette', 'entrecote', 'bavette', 'onglet', 'rumsteck', 'faux filet',
-    'paupiette', 'cuisse', 'aiguillette', 'blanc de poulet', 'hache', 'quenelle', 'rillette', '=pate', 'terrine',
+    'chipolata', 'merguez', 'cordon bleu', 'caillette', 'magret', 'canard', 'lapin', 'filet mignon', 'escalope', 'cote',
+    'cotelette', 'entrecote', 'bavette', 'onglet', 'rumsteck', 'faux filet', 'paupiette', 'cuisse', 'aiguillette',
+    'blanc de poulet', 'hache', 'quenelle',
   ],
+  charcuterie: ['charcuterie', 'jambon', 'lardon', 'saucisson', 'chorizo', 'rillette', '=pate', 'terrine', 'bacon', 'coppa', 'salami', 'rosette', 'knack'],
   poissonnerie: [
     'poisson', 'saumon', 'cabillaud', 'lieu', 'dorade', 'daurade', 'sole', 'merlu', 'colin', 'bar', 'truite', 'sardine',
     'maquereau', 'eglefin', 'haddock', 'thon', 'crevette', 'gambas', 'moule', 'saint jacques', 'calamar', 'encornet',
@@ -76,36 +87,50 @@ const KEYWORDS: Record<string, string[]> = {
     'pates', 'riz', 'semoule', 'quinoa', 'boulgour', 'lentille', 'pois chiche', 'nouille', 'tagliatelle', 'penne',
     'macaroni', 'spaghetti', 'coquillette', 'fusilli', 'torsade', 'lasagne', 'gnocchi', 'ravioli', 'puree', 'flocon',
   ],
-  'epicerie-salee': [
-    'sel', 'poivre', 'huile', 'vinaigre', 'conserve', 'coulis', 'sauce', 'epice', 'moutarde', 'mayonnaise', 'ketchup',
-    'mais', 'bouillon', 'fond de veau', 'fond de volaille', 'cornichon', 'concentre de tomate', 'tomates pelees', 'soupe',
-    'lait de coco',
-  ],
+  'epicerie-salee': ['bouillon', 'fond de veau', 'fond de volaille', 'soupe', 'lait de coco', 'olive', 'farine de ble noir'],
   'epicerie-sucree': [
-    'sucre', 'farine', 'chocolat', 'biscuit', 'gateau', 'cereale', 'muesli', 'confiture', 'miel', 'compote', 'levure',
-    'cafe', 'the', 'tisane', 'infusion', 'creme de marron', 'pate a tartiner', 'raisin sec', 'fruit sec', 'abricot sec',
-    'beurre de cacahuete', 'madeleine', 'bonbon',
+    'sucre', 'farine', 'levure', 'creme de marron', 'raisin sec', 'fruit sec', 'abricot sec', 'beurre de cacahuete',
+    'chocolat patissier', 'chocolat noir patissier', 'vanille', 'amande en poudre', 'poudre d amande',
   ],
   aperitif: ['chips', 'cacahuete', 'noix', 'noisette', 'amande', 'pistache', 'cracker', 'tapenade', 'apero', 'aperitif'],
+  conserves: ['conserve', 'mais', 'concentre de tomate', 'tomates pelees', 'pois en boite', 'sardines a l huile'],
+  'plats-cuisines': ['plat cuisine', 'pizza', 'cassoulet', 'choucroute', 'taboule', 'hachis parmentier', 'lasagnes cuisinees', 'paella'],
+  sauces: [
+    'sauce', 'coulis', 'moutarde', 'mayonnaise', 'ketchup', 'vinaigre', 'huile', 'epice', 'sel', 'poivre', 'cornichon',
+    'pesto', 'vinaigrette', 'harissa', 'curry', 'paprika', 'cumin', 'muscade', 'herbes de provence', 'sauce soja',
+  ],
+  'petit-dejeuner': [
+    'cafe', 'the', 'tisane', 'infusion', 'cereale', 'muesli', 'granola', 'flocon d avoine', 'confiture', 'miel',
+    'pate a tartiner', 'nutella', 'chocolat en poudre', 'cacao', 'biscotte',
+  ],
+  biscuits: ['biscuit', 'gateau', 'madeleine', 'cookie', 'petit beurre', 'galette', 'quatre quarts', 'brownie', 'gaufre'],
+  confiserie: ['bonbon', 'chocolat', 'sucette', 'chewing gum', 'caramel', 'guimauve', 'reglisse', 'nougat'],
+  dessert: ['dessert', 'creme dessert', 'compote', 'flan', 'mousse au chocolat', 'liegeois', 'riz au lait', 'ile flottante'],
   surgeles: ['surgele', 'glace', 'sorbet', 'esquimau', 'frite', 'picard'],
   boissons: ['eau', 'jus', 'vin', 'biere', 'cidre', 'champagne', 'sirop', 'soda', 'limonade', 'coca', 'rhum', 'whisky'],
   beaute: [
     'savon', 'shampoing', 'apres shampoing', 'gel douche', 'dentifrice', 'brosse a dent', 'deodorant', 'rasoir', 'coton',
-    'maquillage', 'creme solaire', 'creme hydratante', 'lingette', 'mouchoir', 'couche', 'serviette hygienique', 'tampon',
+    'maquillage', 'creme solaire', 'creme hydratante', 'lingette', 'mouchoir', 'serviette hygienique', 'tampon',
   ],
+  bebe: ['bebe', 'couche', 'petit pot', 'lait infantile', 'lait de croissance', 'biberon', 'lingette bebe'],
   entretien: [
     'javel', 'lessive', 'adoucissant', 'liquide vaisselle', 'lave vaisselle', 'eponge', 'sac poubelle', 'sopalin',
-    'essuie tout', 'papier', 'papier toilette', 'aluminium', 'film alimentaire', 'nettoyant', 'desinfectant', 'vinaigre blanc',
+    'essuie tout', 'papier', 'papier toilette', 'aluminium', 'film alimentaire', 'nettoyant', 'desinfectant',
+    'vinaigre blanc',
   ],
   animaux: ['croquette', 'patee', 'litiere'],
-  maison: ['ampoule', 'pile', 'abat jour', 'cartouche', 'vis', 'clou', 'peinture', 'bricolage', 'bougie'],
+  maison: [
+    'ampoule', 'pile', 'abat jour', 'cartouche', 'vis', 'clou', 'peinture', 'bricolage', 'bougie', 'terreau', 'plante',
+    'graine', 'engrais', 'jardin', 'fleur',
+  ],
+  papeterie: ['stylo', 'cahier', 'crayon', 'feutre', 'colle', 'scotch', 'enveloppe', 'ramette', 'papier imprimante', 'classeur', 'agenda'],
   pharmacie: ['doliprane', 'paracetamol', 'ibuprofene', 'medicament', 'pansement', 'vitamine', 'thermometre', 'serum physiologique'],
 }
 
 /** Words that decide the category wherever they are: "haricots verts surgelés", "thon en boîte". */
 const OVERRIDES: [string, string[]][] = [
   ['surgeles', ['surgele']],
-  ['epicerie-salee', ['en boite', 'en conserve', 'en poudre']],
+  ['conserves', ['en boite', 'en conserve']],
 ]
 
 const ALL = Object.entries(KEYWORDS).flatMap(([key, list]) => list.map((k) => ({ key, words: k.split(' ') })))
