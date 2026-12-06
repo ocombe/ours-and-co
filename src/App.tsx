@@ -174,12 +174,14 @@ function Household({ userId, path, go, page, tab, onSignOut }: HouseholdProps) {
             aria-current={tab === t.id ? 'page' : undefined}
             onClick={() => go([t.id])}
           >
-            {t.label}
-            {t.id === 'taches' && due > 0 && (
-              <span className="tab-count" aria-label={`, ${due} à faire aujourd’hui`}>
-                {due}
-              </span>
-            )}
+            <span className="tab-label">
+              {t.label}
+              {t.id === 'taches' && due > 0 && (
+                <span className="tab-count" aria-label={`, ${due} à faire aujourd’hui`}>
+                  {due}
+                </span>
+              )}
+            </span>
           </button>
         ))}
       </nav>

@@ -1440,14 +1440,15 @@ textarea:focus {
 }
 
 /* Tasks. */
-.tab {
+.tab-label {
   position: relative;
 }
 
+/* On the label's top right corner, whatever the width of the tab. */
 .tab-count {
   position: absolute;
-  top: 2px;
-  left: calc(50% + 30px);
+  top: -8px;
+  left: calc(100% + 3px);
   min-width: 20px;
   font: 700 0.75rem var(--font-body);
   line-height: 20px;
