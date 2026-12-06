@@ -1438,3 +1438,94 @@ textarea:focus {
   border-radius: var(--radius);
   background: none;
 }
+
+/* Tasks. */
+.tab {
+  position: relative;
+}
+
+.tab-count {
+  position: absolute;
+  top: 2px;
+  left: calc(50% + 30px);
+  min-width: 20px;
+  font: 700 0.75rem var(--font-body);
+  line-height: 20px;
+  text-align: center;
+  background: var(--danger);
+  color: var(--danger-ink);
+  border-radius: 10px;
+  padding: 0 5px;
+}
+
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 2px;
+  font-size: 0.85rem;
+  color: var(--fur-soft);
+}
+
+.task-meta .late,
+.group.late h2 {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.group.late {
+  border-left: 4px solid var(--danger);
+  padding-left: 10px;
+}
+
+.task-who {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+
+.task-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.task-when input[type='date'] {
+  flex: 1 1 150px;
+  width: auto;
+}
+
+.task-when input[type='time'] {
+  flex: 0 1 110px;
+  width: auto;
+}
+
+.task-when .inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.task-when .every {
+  width: 72px;
+}
+
+.chip.task-cat.on {
+  background: color-mix(in srgb, var(--aisle) 25%, var(--surface));
+  border-color: var(--aisle);
+  color: var(--fur);
+}
+
+.add-row .icon-only {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0 10px;
+}
+
+.aisle-head .muted {
+  margin-left: auto;
+  font-weight: 400;
+}

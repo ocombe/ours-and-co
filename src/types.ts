@@ -143,3 +143,38 @@ export interface Ingredient {
   store: string | null
   aisle?: string | null
 }
+
+export interface TaskCategory {
+  id: number
+  name: string
+  icon: string
+  color: string
+  position: number
+}
+
+export type RepeatUnit = 'day' | 'week' | 'month'
+
+export interface Task {
+  id: number
+  title: string
+  note: string | null
+  category_id: number | null
+  /** Members it is for; empty = everyone. */
+  assignees: string[]
+  created_by: string | null
+  /** Due date; at midnight (local) when due_all_day. */
+  due_at: string | null
+  due_all_day: boolean
+  /** Next reminder (push notification). */
+  remind_at: string | null
+  repeat_every: number | null
+  repeat_unit: RepeatUnit | null
+  /** Next date from the planned one (every Saturday) or from when it was done. */
+  repeat_from: 'schedule' | 'done'
+  done: boolean
+  /** Last time it was done (also for a repeated task, which stays to do). */
+  done_at: string | null
+  done_by: string | null
+  created_at: string
+  updated_at: string
+}

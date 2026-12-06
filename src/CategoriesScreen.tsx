@@ -3,7 +3,7 @@ import { useTable } from './useTable'
 import { upsert } from './live'
 import { deleteRows, insertRow, updateRow } from './offline'
 import { Sheet } from './Sheet'
-import { DEFAULT_AISLES, type Aisle } from './aisles'
+import { DEFAULT_AISLES } from './aisles'
 import { BackIcon, BinIcon, DownIcon, PlusIcon, UpIcon } from './icons'
 
 const ICONS = [
@@ -12,16 +12,64 @@ const ICONS = [
   '👶', '🎁', '🧳', '👕', '📚', '🌱', '🕯️', '🏷️',
 ]
 
+const TASK_ICONS = [
+  '🏠', '🧺', '🧹', '🍳', '🛒', '👧', '🎒', '📚', '✏️', '🎨', '⚽', '🎹', '🩺', '💊', '🦷', '📄', '💶', '🏦', '📮', '📞',
+  '💻', '🚗', '⛽', '🔧', '🔨', '🪴', '🐶', '🎁', '🎂', '🎄', '✈️', '🧳', '📅', '⭐', '❤️', '🏷️',
+]
+
 const COLORS = [
   '#43a047', '#7cb342', '#c68a3c', '#d4a72c', '#d2691e', '#a0522d', '#c0392b', '#ef5350', '#e91e63', '#8e44ad',
   '#5e35b1', '#2e86c1', '#5dade2', '#26c6da', '#26a69a', '#795548', '#607d8b', '#9e9e9e',
 ]
 
-/** The categories of the lists: order, name, icon and colour; new ones; deleting one. */
-export function CategoriesScreen({ onBack }: { onBack: () => void }) {
-  const table = useTable<Aisle>('aisles', 'position')
-  const aisles = table.rows?.length ? table.rows : DEFAULT_AISLES
-  const [editing, setEditing] = useState<Aisle | 'new' | null>(null)
+/** A category of the lists (aisle) or of the tasks. */
+interface Category {
+  id: number
+  name: string
+  icon: string
+  color: string
+  position: number
+  /** Built-in aisles (used by the automatic guess). */
+  key?: string | null
+}
+
+interface Kind {
+  table: 'aisles' | 'task_categories'
+  back: string
+  intro: string
+  /** Shown before the first load (and offline without a copy). */
+  defaults: Category[]
+  icons: string[]
+  /** What happens to the things of a deleted category. */
+  deleteNote: string
+}
+
+const KINDS: Record<'lists' | 'tasks', Kind> = {
+  lists: {
+    table: 'aisles',
+    back: 'Listes',
+    intro:
+      'Dans l’ordre où vous parcourez le magasin. Les produits sont rangés automatiquement ; une catégorie choisie pour un produit est retenue pour la fois suivante.',
+    defaults: DEFAULT_AISLES,
+    icons: ICONS,
+    deleteNote: 'Les articles de cette catégorie seront rangés automatiquement ailleurs.',
+  },
+  tasks: {
+    table: 'task_categories',
+    back: 'Tâches',
+    intro: 'Pour ranger les tâches. Dans l’ordre où elles s’affichent quand les tâches sont groupées par catégorie.',
+    defaults: [],
+    icons: TASK_ICONS,
+    deleteNote: 'Les tâches de cette catégorie restent, sans catégorie.',
+  },
+}
+
+/** The categories of the lists or of the tasks: order, name, icon and colour; new ones; deleting one. */
+export function CategoriesScreen({ kind: kindName, onBack }: { kind: 'lists' | 'tasks'; onBack: () => void }) {
+  const kind = KINDS[kindName]
+  const table = useTable<Category>(kind.table, 'position')
+  const aisles = table.rows?.length || !kind.defaults.length ? (table.rows ?? []) : kind.defaults
+  const [editing, setEditing] = useState<Category | 'new' | null>(null)
   const [error, setError] = useState('')
 
   /** Move a category up or down: every position is rewritten 1, 2, 3… */
@@ -32,7 +80,7 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
     const changes = order.map((x, i) => ({ id: x.id, position: i + 1 })).filter((c, i) => order[i].position !== c.position)
     table.mutate((rows) => rows.map((r) => ({ ...r, position: changes.find((c) => c.id === r.id)?.position ?? r.position })))
     for (const c of changes) {
-      const r = await updateRow('aisles', c.id, { position: c.position })
+      const r = await updateRow(kind.table, c.id, { position: c.position })
       if (r.error) return setError(r.error.message)
     }
   }
@@ -42,7 +90,7 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
       <div className="recipe-bar">
         <button className="btn ghost small with-icon" onClick={onBack}>
           <BackIcon />
-          Listes
+          {kind.back}
         </button>
         <button className="btn honey small with-icon" onClick={() => setEditing('new')}>
           <PlusIcon />
@@ -50,12 +98,10 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
         </button>
       </div>
       <h1>Catégories</h1>
-      <p className="muted small">
-        Dans l’ordre où vous parcourez le magasin. Les produits sont rangés automatiquement ; une catégorie choisie pour
-        un produit est retenue pour la fois suivante.
-      </p>
+      <p className="muted small">{kind.intro}</p>
       {error && <p className="error">{error}</p>}
 
+      {table.rows && aisles.length === 0 && <p className="muted">Pas encore de catégorie.</p>}
       <ul className="dish-list categories">
         {aisles.map((a, i) => (
           <li key={a.id} className="category-row" style={{ '--aisle': a.color } as CSSProperties}>
@@ -82,6 +128,7 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
 
       {editing && (
         <CategorySheet
+          kind={kind}
           aisle={editing === 'new' ? null : editing}
           aisles={aisles}
           onClose={() => setEditing(null)}
@@ -100,16 +147,18 @@ export function CategoriesScreen({ onBack }: { onBack: () => void }) {
 }
 
 function CategorySheet({
+  kind,
   aisle,
   aisles,
   onClose,
   onSaved,
   onDeleted,
 }: {
-  aisle: Aisle | null
-  aisles: Aisle[]
+  kind: Kind
+  aisle: Category | null
+  aisles: Category[]
   onClose: () => void
-  onSaved: (a: Aisle) => void
+  onSaved: (a: Category) => void
   onDeleted: (id: number) => void
 }) {
   const [name, setName] = useState(aisle?.name ?? '')
@@ -130,12 +179,12 @@ function CategorySheet({
     const values = { name: n, icon: icon.trim() || '🏷️', color }
     if (aisle) {
       // Renaming also renames it on every item and product (ON UPDATE CASCADE in the database).
-      const r = await updateRow('aisles', aisle.id, values)
+      const r = await updateRow(kind.table, aisle.id, values)
       if (r.error) return setError(r.error.message), false
       onSaved({ ...aisle, ...values })
     } else {
       const position = Math.max(0, ...aisles.filter((a) => a.key !== 'non-classe').map((a) => a.position)) + 1
-      const r = await insertRow<Aisle>('aisles', { ...values, position })
+      const r = await insertRow<Category>(kind.table, { ...values, position })
       if (r.error || !r.data) return setError(r.error?.message ?? 'Création impossible'), false
       onSaved(r.data)
     }
@@ -144,7 +193,7 @@ function CategorySheet({
 
   async function remove() {
     if (!aisle) return
-    const r = await deleteRows('aisles', [aisle.id])
+    const r = await deleteRows(kind.table, [aisle.id])
     if (r.error) return setError(r.error.message)
     onDeleted(aisle.id)
   }
@@ -173,7 +222,7 @@ function CategorySheet({
         <div className="field">
           <span>Icône</span>
           <div className="emoji-grid" role="radiogroup" aria-label="Icône">
-            {ICONS.map((e) => (
+            {kind.icons.map((e) => (
               <button
                 key={e}
                 type="button"
@@ -186,7 +235,7 @@ function CategorySheet({
               </button>
             ))}
           </div>
-          <input className="emoji-input" aria-label="Autre icône (un emoji)" placeholder="ou un autre emoji" maxLength={8} value={ICONS.includes(icon) ? '' : icon} onChange={(e) => e.target.value && setIcon(e.target.value)} />
+          <input className="emoji-input" aria-label="Autre icône (un emoji)" placeholder="ou un autre emoji" maxLength={8} value={kind.icons.includes(icon) ? '' : icon} onChange={(e) => e.target.value && setIcon(e.target.value)} />
         </div>
 
         <div className="field">
@@ -208,7 +257,7 @@ function CategorySheet({
           </div>
         </div>
 
-        {confirmDelete && <p className="small">Les articles de cette catégorie seront rangés automatiquement ailleurs.</p>}
+        {confirmDelete && <p className="small">{kind.deleteNote}</p>}
         {error && <p className="error">{error}</p>}
         <div className="sheet-actions">
           {deletable &&

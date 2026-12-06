@@ -1,6 +1,6 @@
 # Ours & Co
 
-Family PWA for meals, shopping lists and pantry/freezer stock. UI and data are in French.
+Family PWA for meals, shopping lists, pantry/freezer stock and tasks with reminders. UI and data are in French.
 
 - App: Vite + React + TypeScript, PWA (vite-plugin-pwa), deployed to GitHub Pages
   (`https://ocombe.github.io/ours-and-co/`) by `.github/workflows/deploy.yml` on push to `main`.
@@ -51,6 +51,8 @@ Tables (all in `public`, protected by RLS for household members; Claude runs as 
 | `aisles` | categories of the lists (rayons): `name`, `icon` (emoji), `color`, `position`; built-in ones have a `key` used by the automatic guess (`src/aisles.ts`). Items and products refer to them by name (renames cascade). |
 | `lists`, `list_items` | lists (`by_aisle`: grouped by category, off for plain lists like a trip or gift ideas) and their items (`aisle` = category name, `menu_id` set when filled from a menu, `note` = free note, `added_by` = member who added it, null when added by Claude, `updated_at` = last change, shown in the app) |
 | `reserve_items` | what we already have (freezer, fridge, pantry); kept off shopping lists, favoured by the generator |
+| `tasks` | things to do (tab Tâches): `assignees` = member ids (empty = everyone), `due_at` (+ `due_all_day`: midnight Paris, no time), `remind_at` = next push reminder, `repeat_every` + `repeat_unit` (day/week/month) + `repeat_from` (`schedule` = fixed dates, `done` = N after the last time). A repeated task is never `done`: completing it moves `due_at`/`remind_at` to the next time (`private.task_complete`, same rule in `src/tasks.ts`). `reminded_for` / `action_token` are managed by the reminders, don't set them |
+| `task_categories` | categories of the tasks (`name`, `icon`, `color`, `position`), separate from the lists' `aisles` |
 | `push_subscriptions` | phones that turned notifications on (one row per browser) |
 | `members` | household accounts allowed to use the app (`avatar_url` = Google photo, `lists_seen_at` = last visit to the lists, for the "nouveau" badges) |
 
@@ -63,6 +65,12 @@ with the Supabase MCP `deploy_edge_function`, `verify_jwt: false`) for groups qu
 The function gets them from `public.push_take_batch()` (service role only) and sends Web Push;
 the VAPID private key is in Vault (`vapid_private_key`), the public key in `src/push.ts`. The phone
 shows it with `public/push-sw.js`. Items Claude adds (`added_by` null) notify everyone.
+
+Task reminders go the same way: `private.push_flush` also calls `send-push` when a task's `remind_at`
+is reached, and the function takes them from `public.task_take_reminders()` (service role only), to
+the assignees' devices (everyone's when there are none). Each reminder gets a one-time `action_token`:
+the notification's buttons "✓ Fait" and "Dans 1 h" call `public.task_action(task, token, 'done' | 'snooze')`
+with the public key, without signing in.
 
 ## Household rules (for suggestions and menus)
 

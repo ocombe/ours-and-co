@@ -1,8 +1,9 @@
-// Sends the shopping-list notifications that are due ("Olivier a ajouté 3 produits à Marché").
+// Sends the notifications that are due: shopping-list additions ("Olivier a ajouté 3 produits
+// à Marché") and task reminders ("Racheter du pain", with the buttons "Fait" and "Dans 1 h").
 // Called every minute by pg_cron (private.push_flush) when a group of additions has been
-// quiet for a minute. Public on purpose (no JWT): calling it only sends what is already due.
-// The data, the subscriptions and the VAPID key come from public.push_take_batch, which
-// only the service role may call.
+// quiet for a minute or a reminder is due. Public on purpose (no JWT): calling it only sends
+// what is already due. The data, the subscriptions and the VAPID key come from
+// public.push_take_batch and public.task_take_reminders, which only the service role may call.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import webpush from 'npm:web-push@3.6.7'
@@ -24,6 +25,14 @@ interface Due {
 interface Batch {
   notifications: Due[]
   vapid: { public: string; private: string | null; subject: string }
+}
+
+interface Reminder {
+  task_id: number
+  token: string
+  title: string
+  body: string
+  subscriptions: Subscription[]
 }
 
 const APP_URL = '/ours-and-co/'
@@ -48,14 +57,18 @@ Deno.serve(async () => {
   if (!batch.vapid.private) return new Response('VAPID private key missing in Vault', { status: 500 })
   webpush.setVapidDetails(batch.vapid.subject, batch.vapid.public, batch.vapid.private)
 
+  const reminders = await db.rpc('task_take_reminders')
+  if (reminders.error) console.error('reminders failed', reminders.error.message)
+  const tasks = (reminders.data ?? []) as Reminder[]
+
   const gone: string[] = []
   let sent = 0
-  for (const n of batch.notifications) {
-    const payload = JSON.stringify(message(n))
+  async function send(subscriptions: Subscription[], content: object, urgency: 'normal' | 'high') {
+    const payload = JSON.stringify(content)
     await Promise.all(
-      n.subscriptions.map(async (s) => {
+      subscriptions.map(async (s) => {
         try {
-          await webpush.sendNotification(s, payload, { TTL: 12 * 3600, urgency: 'normal' })
+          await webpush.sendNotification(s, payload, { TTL: 12 * 3600, urgency })
           sent++
         } catch (e) {
           const status = (e as { statusCode?: number }).statusCode
@@ -66,7 +79,19 @@ Deno.serve(async () => {
       }),
     )
   }
+
+  for (const n of batch.notifications) await send(n.subscriptions, message(n), 'normal')
+  for (const t of tasks) {
+    await send(t.subscriptions, {
+      title: t.title,
+      body: t.body,
+      url: `${APP_URL}#/taches`,
+      tag: `task-${t.task_id}`,
+      // The notification's buttons act without opening the app, with this one-time token.
+      task: { id: t.task_id, token: t.token },
+    }, 'high')
+  }
   if (gone.length) await db.rpc('push_forget', { p_endpoints: gone })
 
-  return Response.json({ groups: batch.notifications.length, sent, forgotten: gone.length })
+  return Response.json({ groups: batch.notifications.length, reminders: tasks.length, sent, forgotten: gone.length })
 })

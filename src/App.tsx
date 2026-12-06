@@ -7,7 +7,10 @@ import { MenuScreen } from './MenuScreen'
 import { ListsScreen } from './ListsScreen'
 import { CategoriesScreen } from './CategoriesScreen'
 import { ReserveScreen } from './ReserveScreen'
-import { remember } from './useTable'
+import { TasksScreen } from './TasksScreen'
+import { remember, useTable } from './useTable'
+import { dueCount, useNow } from './tasks'
+import type { Task } from './types'
 import { useHashPath } from './route'
 import { NotifySheet } from './NotifySheet'
 import { OfflineBanner } from './OfflineBanner'
@@ -16,12 +19,13 @@ import { clearOfflineData, isNetworkError, readCache, writeCache } from './offli
 const TABS = [
   { id: 'menu', label: 'Menu' },
   { id: 'listes', label: 'Listes' },
+  { id: 'taches', label: 'Tâches' },
   { id: 'plats', label: 'Plats' },
 ] as const
 type Tab = (typeof TABS)[number]['id']
 
 /** Pages without a tab of their own, and the tab they belong to. */
-const PAGES: Record<string, Tab> = { reserve: 'menu', categories: 'listes' }
+const PAGES: Record<string, Tab> = { reserve: 'menu', categories: 'listes', 'categories-taches': 'taches' }
 
 function initialTab(): Tab {
   const saved = remember('tab')
@@ -34,7 +38,6 @@ export function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [membership, setMembership] = useState<Membership>('checking')
   const { path, go } = useHashPath()
-  const [notify, setNotify] = useState(false)
 
   // A tapped notification asks the open app to show its list.
   useEffect(() => {
@@ -110,6 +113,26 @@ export function App() {
     )
   }
 
+  return <Household userId={session.user.id} path={path} go={go} page={page} tab={tab} onSignOut={signOut} />
+}
+
+interface HouseholdProps {
+  userId: string
+  path: string[] | null
+  go: (segments: string[], replace?: boolean) => void
+  page: string | null
+  tab: Tab
+  onSignOut: () => void
+}
+
+/** The app itself, for a household member. */
+function Household({ userId, path, go, page, tab, onSignOut }: HouseholdProps) {
+  const [notify, setNotify] = useState(false)
+  // Loaded here for the tab's counter (my tasks late or for today), and shown by the tab.
+  const tasks = useTable<Task>('tasks', 'id')
+  const now = useNow()
+  const due = dueCount(tasks.rows, userId, now)
+
   return (
     <div className="shell">
       <header className="topbar">
@@ -123,7 +146,7 @@ export function App() {
               <path d="M12 3a6 6 0 0 0-6 6v3.6L4.3 15.5A1 1 0 0 0 5.2 17h13.6a1 1 0 0 0 .9-1.5L18 12.6V9a6 6 0 0 0-6-6Zm0 19a3 3 0 0 0 2.8-2H9.2A3 3 0 0 0 12 22Z" />
             </svg>
           </button>
-          <button className="btn ghost small" onClick={signOut}>
+          <button className="btn ghost small" onClick={onSignOut}>
             Se déconnecter
           </button>
         </div>
@@ -131,7 +154,9 @@ export function App() {
       <OfflineBanner />
       {notify && <NotifySheet onClose={() => setNotify(false)} />}
       {page === 'reserve' && <ReserveScreen onBack={() => go(['menu'])} />}
-      {page === 'categories' && <CategoriesScreen onBack={() => go(['listes'])} />}
+      {page === 'categories' && <CategoriesScreen kind="lists" onBack={() => go(['listes'])} />}
+      {page === 'categories-taches' && <CategoriesScreen kind="tasks" onBack={() => go(['taches'])} />}
+      {!page && tab === 'taches' && <TasksScreen tasks={tasks} me={userId} onCategories={() => go(['categories-taches'])} />}
       {!page && tab === 'menu' && <MenuScreen onReserve={() => go(['reserve'])} />}
       {!page && tab === 'plats' && <DishesScreen />}
       {!page && tab === 'listes' && (
@@ -150,6 +175,11 @@ export function App() {
             onClick={() => go([t.id])}
           >
             {t.label}
+            {t.id === 'taches' && due > 0 && (
+              <span className="tab-count" aria-label={`, ${due} à faire aujourd’hui`}>
+                {due}
+              </span>
+            )}
           </button>
         ))}
       </nav>

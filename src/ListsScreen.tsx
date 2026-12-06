@@ -2,7 +2,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from './supabase'
 import { remember, useTable } from './useTable'
 import { upsert } from './live'
-import { deleteRows, insertRow, readCache, updateRow, writeCache } from './offline'
+import { deleteRows, insertRow, updateRow } from './offline'
 import { fold, fullMoment, shortMoment } from './text'
 import { slug } from './route'
 import { SuggestInput } from './SuggestInput'
@@ -13,6 +13,7 @@ import { DEFAULT_AISLES, aisleOf, guessAisle, type Aisle } from './aisles'
 import { ListSheet } from './ListSheet'
 import { EyeIcon, PencilIcon, PlusIcon, TagIcon } from './icons'
 import { type Ingredient, type ListItem, type Location, type Member, type ShoppingList } from './types'
+import { Avatar, useMembers } from './members'
 
 type SortBy = 'date' | 'name'
 type Sort = { by: SortBy; dir: 'asc' | 'desc' }
@@ -391,20 +392,11 @@ export function ListsScreen({ listSlug, onList, onCategories }: Props) {
  * opening the screen, or coming back to the app on it, counts as a visit.
  */
 function useVisit() {
-  const [members, setMembers] = useState<Member[]>(() => readCache<Member[]>('members') ?? [])
+  const members = useMembers()
   const [me, setMe] = useState<string | null>(null)
   const [since, setSince] = useState<number | null>(null)
 
   useEffect(() => {
-    supabase
-      .from('members')
-      .select('user_id, display_name, avatar_url')
-      .then(({ data }) => {
-        // Offline: keep the copy on the device.
-        if (!data) return
-        setMembers(data as Member[])
-        writeCache('members', data)
-      })
     supabase.auth.getSession().then(({ data }) => setMe(data.session?.user.id ?? null))
 
     async function visit() {
@@ -422,15 +414,7 @@ function useVisit() {
 
 /** Photo of who added an item (or their initial if there is no photo). */
 function AddedBy({ member }: { member?: Member }) {
-  if (!member) return null
-  const label = `Ajouté par ${member.display_name}`
-  return member.avatar_url ? (
-    <img className="avatar" src={member.avatar_url} alt={label} title={label} width={24} height={24} referrerPolicy="no-referrer" />
-  ) : (
-    <span className="avatar initial" title={label} aria-label={label}>
-      {member.display_name.slice(0, 1)}
-    </span>
-  )
+  return member ? <Avatar member={member} label={`Ajouté par ${member.display_name}`} /> : null
 }
 
 function SortButton({ label, by, sort, onClick }: { label: string; by: SortBy; sort: Sort; onClick: (by: SortBy) => void }) {
